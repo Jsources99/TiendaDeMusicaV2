@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CartService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">carrito</a> &gt; <a href="index.source.html" class="el_package">com.tiendamusica.carrito.service</a> &gt; <span class="el_source">CartService.java</span></div><h1>CartService.java</h1><pre class="source lang-java linenums">package com.tiendamusica.carrito.service;
+
+import com.tiendamusica.carrito.Client.InventarioClient;
+import com.tiendamusica.carrito.Client.UsuarioClient;
+import com.tiendamusica.carrito.Dto.*;
+import com.tiendamusica.carrito.entity.CartEntity;
+import com.tiendamusica.carrito.entity.CartItemEntity;
+import com.tiendamusica.carrito.repository.CartRepository;
+import com.tiendamusica.carrito.repository.CartitemRepository;
+import jakarta.transaction.Transactional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class CartService {
+    private final CartRepository cartRepository;
+    private final CartitemRepository cartitemRepository;
+    private final InventarioClient inventarioClient;
+    private final UsuarioClient usuarioClient;
+
+    private CartItemResponse mapToItemResponse(CartItemEntity item){
+<span class="nc" id="L25">        InventoryResponse product = inventarioClient.getProductById(item.getProductId());</span>
+<span class="nc" id="L26">        return CartItemResponse.builder()</span>
+<span class="nc" id="L27">                .id(item.getId())</span>
+<span class="nc" id="L28">                .productId(item.getProductId())</span>
+<span class="nc" id="L29">                .producto(product)</span>
+<span class="nc" id="L30">                .quantity(item.getQuantity())</span>
+<span class="nc" id="L31">                .price(item.getPrice())</span>
+<span class="nc" id="L32">                .build();</span>
+    }
+
+    private CartResponse mapToCartResponse(CartEntity cart, String username){
+<span class="fc" id="L36">        UsuarioResponse user = usuarioClient.getByUsername(username);</span>
+
+<span class="fc" id="L38">        List&lt;CartItemResponse&gt; items = cart.getItems()</span>
+<span class="fc" id="L39">                .stream()</span>
+<span class="fc" id="L40">                .map(this::mapToItemResponse)</span>
+<span class="fc" id="L41">                .toList();</span>
+
+<span class="fc" id="L43">        Double total = cart.getItems()</span>
+<span class="fc" id="L44">                .stream()</span>
+<span class="fc" id="L45">                .mapToDouble(item -&gt;</span>
+<span class="nc" id="L46">                        item.getPrice() * item.getQuantity()</span>
+                )
+<span class="fc" id="L48">                .sum();</span>
+
+<span class="fc" id="L50">        return CartResponse.builder()</span>
+<span class="fc" id="L51">                .cartId(cart.getId())</span>
+<span class="fc" id="L52">                .client(user)</span>
+<span class="fc" id="L53">                .items(items)</span>
+<span class="fc" id="L54">                .total(total)</span>
+<span class="fc" id="L55">                .build();</span>
+    }
+
+    public CartResponse createCart(Long userId, String username) {
+<span class="fc" id="L59">        CartEntity cart = CartEntity.builder()</span>
+<span class="fc" id="L60">                .userId(userId)</span>
+<span class="fc" id="L61">                .build();</span>
+
+<span class="fc" id="L63">        cart = cartRepository.save(cart);</span>
+
+<span class="fc" id="L65">        CartResponse response = mapToCartResponse(cart, username);</span>
+
+<span class="fc" id="L67">        System.out.println(&quot;Cart: &quot; + cart);</span>
+<span class="fc" id="L68">        System.out.println(&quot;Response: &quot; + response);</span>
+
+<span class="fc" id="L70">        return response;</span>
+    }
+
+    public CartResponse getCartByUserId(Long userId, String username){
+<span class="fc" id="L74">        CartEntity cart = cartRepository.findByUserId(userId)</span>
+<span class="fc" id="L75">                .orElseThrow(() -&gt; new RuntimeException(&quot;Carrito no encontrado&quot;));</span>
+<span class="fc" id="L76">        return mapToCartResponse(cart ,username);</span>
+    }
+
+    @Transactional
+    public CartResponse addItem(
+            Long userId,
+            AddItemRequest request, String username
+    ){
+
+<span class="nc" id="L85">        InventoryResponse product =</span>
+<span class="nc" id="L86">                inventarioClient.getProductById(</span>
+<span class="nc" id="L87">                        request.getProductId()</span>
+                );
+
+<span class="nc bnc" id="L90" title="All 2 branches missed.">        if(product.getStock() &lt; request.getQuantity()){</span>
+
+<span class="nc" id="L92">            throw new RuntimeException(</span>
+                    &quot;Stock insuficiente&quot;
+            );
+        }
+
+<span class="nc" id="L97">        CartEntity cart = cartRepository.findByUserId(userId)</span>
+<span class="nc" id="L98">                .orElseGet(() -&gt; {</span>
+
+<span class="nc" id="L100">                    CartEntity newCart = CartEntity.builder()</span>
+<span class="nc" id="L101">                            .userId(userId)</span>
+<span class="nc" id="L102">                            .build();</span>
+
+<span class="nc" id="L104">                    return cartRepository.save(newCart);</span>
+                });
+
+<span class="nc" id="L107">        CartItemEntity existingItem = cart.getItems()</span>
+<span class="nc" id="L108">                .stream()</span>
+<span class="nc" id="L109">                .filter(item -&gt;</span>
+<span class="nc" id="L110">                        item.getProductId()</span>
+<span class="nc" id="L111">                                .equals(request.getProductId())</span>
+                )
+<span class="nc" id="L113">                .findFirst()</span>
+<span class="nc" id="L114">                .orElse(null);</span>
+
+<span class="nc bnc" id="L116" title="All 2 branches missed.">        if(existingItem != null){</span>
+
+<span class="nc" id="L118">            existingItem.setQuantity(</span>
+<span class="nc" id="L119">                    existingItem.getQuantity()</span>
+<span class="nc" id="L120">                            + request.getQuantity()</span>
+            );
+
+<span class="nc" id="L123">            cartitemRepository.save(existingItem);</span>
+
+        } else {
+
+            CartItemEntity newItem =
+<span class="nc" id="L128">                    CartItemEntity.builder()</span>
+<span class="nc" id="L129">                            .cart(cart)</span>
+<span class="nc" id="L130">                            .productId(product.getId_producto())</span>
+<span class="nc" id="L131">                            .quantity(request.getQuantity())</span>
+<span class="nc" id="L132">                            .price(product.getPrecio())</span>
+<span class="nc" id="L133">                            .build();</span>
+
+<span class="nc" id="L135">            cartitemRepository.save(newItem);</span>
+
+<span class="nc" id="L137">            cart.getItems().add(newItem);</span>
+        }
+
+<span class="nc" id="L140">        return mapToCartResponse(cart, username);</span>
+    }
+
+    public CartResponse updateItem(Long itemId, UpdateItemRequest request,String username){
+<span class="nc" id="L144">        CartItemEntity item = cartitemRepository.findById(itemId)</span>
+<span class="nc" id="L145">                .orElseThrow(()-&gt; new RuntimeException(&quot;Item no encontrado&quot;));</span>
+<span class="nc" id="L146">        item.setQuantity(request.getQuantity());</span>
+<span class="nc" id="L147">        cartitemRepository.save(item);</span>
+<span class="nc" id="L148">        return mapToCartResponse(item.getCart(), username);</span>
+    }
+
+    public CartResponse deleteItem(Long itemId, String username){
+<span class="nc" id="L152">        CartItemEntity item = cartitemRepository.findById(itemId)</span>
+<span class="nc" id="L153">                .orElseThrow(()-&gt; new RuntimeException(&quot;Item no encontrado&quot;));</span>
+<span class="nc" id="L154">        CartEntity cart = item.getCart();</span>
+<span class="nc" id="L155">        cartitemRepository.delete(item);</span>
+<span class="nc" id="L156">        return mapToCartResponse(cart, username);</span>
+    }
+
+    public void clearCart(Long userId){
+<span class="nc" id="L160">        CartEntity cart = cartRepository.findByUserId(userId)</span>
+<span class="nc" id="L161">                .orElseThrow(()-&gt;new RuntimeException(&quot;Carrito no encontrado&quot;));</span>
+<span class="nc" id="L162">        cartitemRepository.deleteAll(cart.getItems());</span>
+<span class="nc" id="L163">    }</span>
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

@@ -1,0 +1,2 @@
+ALTER TABLE pago
+    ADD COLUMN medio_pago VARCHAR(50);

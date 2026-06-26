@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CartController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">carrito</a> &gt; <a href="index.source.html" class="el_package">com.tiendamusica.carrito.controller</a> &gt; <span class="el_source">CartController.java</span></div><h1>CartController.java</h1><pre class="source lang-java linenums">package com.tiendamusica.carrito.controller;
+
+import com.tiendamusica.carrito.Client.UsuarioClient;
+import com.tiendamusica.carrito.Dto.AddItemRequest;
+import com.tiendamusica.carrito.Dto.CartResponse;
+import com.tiendamusica.carrito.Dto.UpdateItemRequest;
+import com.tiendamusica.carrito.Dto.UsuarioResponse;
+import com.tiendamusica.carrito.service.CartService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.hateoas.EntityModel;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.*;
+
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.*;
+
+@RestController
+@RequestMapping(&quot;/cart&quot;)
+@RequiredArgsConstructor
+@Tag(name = &quot;Carrito&quot;, description = &quot;Gestión del carrito de compras&quot;)
+public class CartController {
+
+    private final CartService cartService;
+    private final UsuarioClient usuarioClient;
+
+    private String getCurrentUsername() {
+<span class="nc" id="L31">        return SecurityContextHolder.getContext().getAuthentication().getName();</span>
+    }
+
+    @PostMapping(&quot;/{userId}&quot;)
+    @Operation(summary = &quot;Crear carrito para el usuario&quot;)
+    public ResponseEntity&lt;EntityModel&lt;CartResponse&gt;&gt; createCart() {
+<span class="nc" id="L37">        String username = getCurrentUsername();</span>
+<span class="nc" id="L38">        UsuarioResponse user = usuarioClient.getByUsername(username);</span>
+<span class="nc" id="L39">        CartResponse cart = cartService.createCart(user.getId(), username);</span>
+<span class="nc" id="L40">        EntityModel&lt;CartResponse&gt; model = EntityModel.of(cart,</span>
+<span class="nc" id="L41">                linkTo(methodOn(CartController.class).mostrarCarrito(user.getId())).withSelfRel());</span>
+<span class="nc" id="L42">        return ResponseEntity.ok(model);</span>
+    }
+
+    @GetMapping(&quot;/{userId}/items&quot;)
+    @Operation(summary = &quot;Agregar item al carrito&quot;)
+    public ResponseEntity&lt;EntityModel&lt;CartResponse&gt;&gt; addItem(@RequestBody @Valid AddItemRequest request) {
+<span class="nc" id="L48">        String username = getCurrentUsername();</span>
+<span class="nc" id="L49">        UsuarioResponse user = usuarioClient.getByUsername(username);</span>
+<span class="nc" id="L50">        CartResponse cart = cartService.addItem(user.getId(), request, username);</span>
+<span class="nc" id="L51">        EntityModel&lt;CartResponse&gt; model = EntityModel.of(cart,</span>
+<span class="nc" id="L52">                linkTo(methodOn(CartController.class).mostrarCarrito(user.getId())).withSelfRel());</span>
+<span class="nc" id="L53">        return ResponseEntity.ok(model);</span>
+    }
+
+    @PutMapping(&quot;/items/{itemId}&quot;)
+    @Operation(summary = &quot;Actualizar cantidad de un item&quot;)
+    public ResponseEntity&lt;EntityModel&lt;CartResponse&gt;&gt; updateItem(@PathVariable Long itemId,
+                                                                  @RequestBody @Valid UpdateItemRequest request) {
+<span class="nc" id="L60">        String username = getCurrentUsername();</span>
+<span class="nc" id="L61">        CartResponse cart = cartService.updateItem(itemId, request, username);</span>
+<span class="nc" id="L62">        EntityModel&lt;CartResponse&gt; model = EntityModel.of(cart,</span>
+<span class="nc" id="L63">                linkTo(methodOn(CartController.class).mostrarCarrito(null)).withRel(&quot;carrito&quot;));</span>
+<span class="nc" id="L64">        return ResponseEntity.ok(model);</span>
+    }
+
+    @DeleteMapping(&quot;/item/{itemId}&quot;)
+    @Operation(summary = &quot;Eliminar item del carrito&quot;)
+    public ResponseEntity&lt;EntityModel&lt;CartResponse&gt;&gt; deleteItem(@PathVariable Long itemId) {
+<span class="nc" id="L70">        String username = getCurrentUsername();</span>
+<span class="nc" id="L71">        CartResponse cart = cartService.deleteItem(itemId, username);</span>
+<span class="nc" id="L72">        EntityModel&lt;CartResponse&gt; model = EntityModel.of(cart,</span>
+<span class="nc" id="L73">                linkTo(methodOn(CartController.class).mostrarCarrito(null)).withRel(&quot;carrito&quot;));</span>
+<span class="nc" id="L74">        return ResponseEntity.ok(model);</span>
+    }
+
+    @DeleteMapping(&quot;/{userId}&quot;)
+    @Operation(summary = &quot;Vaciar carrito&quot;)
+    public ResponseEntity&lt;String&gt; clearCart(@PathVariable Long userId) {
+<span class="nc" id="L80">        cartService.clearCart(userId);</span>
+<span class="nc" id="L81">        return ResponseEntity.ok(&quot;Carrito vaciado correctamente&quot;);</span>
+    }
+
+    @GetMapping(&quot;/{userId}&quot;)
+    @Operation(summary = &quot;Ver carrito del usuario&quot;)
+    public ResponseEntity&lt;EntityModel&lt;CartResponse&gt;&gt; mostrarCarrito(@PathVariable Long userId) {
+<span class="nc" id="L87">        String username = getCurrentUsername();</span>
+<span class="nc" id="L88">        UsuarioResponse user = usuarioClient.getByUsername(username);</span>
+<span class="nc" id="L89">        CartResponse cart = cartService.getCartByUserId(user.getId(), username);</span>
+<span class="nc" id="L90">        EntityModel&lt;CartResponse&gt; model = EntityModel.of(cart,</span>
+<span class="nc" id="L91">                linkTo(methodOn(CartController.class).mostrarCarrito(userId)).withSelfRel());</span>
+<span class="nc" id="L92">        return ResponseEntity.ok(model);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>
